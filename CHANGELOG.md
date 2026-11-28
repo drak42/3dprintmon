@@ -6,6 +6,17 @@ All notable changes to 3dprintmon are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
+Set your printers up once: 3dprintmon can import the printers set up in
+[BatchSlicer](https://github.com/drak42/batch_slicer), or keep watching them
+as they change.
+
+![The settings window with Import from BatchSlicer and the option to also watch BatchSlicer's printers](https://raw.githubusercontent.com/drak42/3dprintmon/main/docs/images/settings-window.png)
+
+Try it: `pipx upgrade 3dprintmon batchslicer`, then
+`3dprintmon import-batchslicer` (BatchSlicer 0.24 or newer).
+
 ### Added
 
 - **Printers from BatchSlicer**, so each printer is set up once:
@@ -93,6 +104,7 @@ Try it: `pipx install git+https://github.com/drak42/3dprintmon.git@v0.1.0`, then
   tray icons and menu, and the commands in a terminal, made by
   `docs/demo/make_media.py`.
 
-[Unreleased]: https://github.com/drak42/3dprintmon/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/drak42/3dprintmon/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/drak42/3dprintmon/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/drak42/3dprintmon/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/drak42/3dprintmon/releases/tag/v0.1.0

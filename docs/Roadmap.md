@@ -21,10 +21,13 @@ details of each release.
 - Packaged apps for Windows, macOS and Linux; published on PyPI; the
   repository made public.
 
+### 0.3.0 (2026-11-29): printers from BatchSlicer
+
+- Import the printers set up in BatchSlicer, or keep watching them as they
+  change; API keys from environment variables (`api_key_env`).
+
 ## Next
 
-- **Printers from BatchSlicer:** import them or keep in step (with
-  `batchslicer printers --json` in BatchSlicer 0.24).
 - Try the tray and notifications on real Linux, macOS and Windows desktops,
   and the packaged apps on each.
 
