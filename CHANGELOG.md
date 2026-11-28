@@ -6,6 +6,43 @@ All notable changes to 3dprintmon are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Live updates** over Moonraker's websocket: the icon and notifications
+  change within a second; a regular check every minute stays as a safety net,
+  and runs at once if the connection drops.
+- **First layer done** and **almost done** notifications (10 minutes before
+  the end by default; `almost_done_minutes`, 0 turns it off).
+- **Failures are hard to miss:** a window that stays until dismissed, a chime,
+  and notifications that stay where the desktop allows.
+- **Quiet hours** and **Snooze notifications** in the menu: routine
+  notifications wait, failures still show, silently.
+- **Thumbnail** of the job in the status window, and its layer count and time
+  estimate, from Moonraker's metadata or the G-code file itself (for printers
+  such as the K2 whose Moonraker doesn't index them).
+- **Camera picture** in the window while printing, from Moonraker's webcam or a
+  printer's `camera_url`.
+- **Settings window** for printers (with **Test**) and every option, applied
+  without a restart.
+- **Start with the computer:** `3dprintmon autostart on|off|status` and a menu
+  checkbox (XDG autostart on Linux, a LaunchAgent on macOS, the `Run` key on
+  Windows).
+- **Packaged apps** for Windows, macOS and Linux attached to each release, and
+  publishing to PyPI.
+
+### Changed
+
+- The settings file gains `almost_done_minutes`, `quiet_hours`, `sound`,
+  `alert_problems`, `live_updates`, `camera` and per-printer `camera_url`;
+  existing files keep working.
+
+### Documentation
+
+- The README in the style of the other projects: banner, badges, downloads,
+  pictures of the settings and alert windows, a "How it knows" section and
+  Support. New `CONTRIBUTING.md`, `SECURITY.md`, `LICENSE` (MIT), issue
+  templates, Dependabot and a Sponsor button.
+
 ## [0.1.0] - 2026-11-28
 
 The first release: a tray icon that watches your Klipper printers and tells

@@ -1,34 +1,59 @@
 [build-system]
-requires = ["setuptools>=69"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "3dprintmon"
-description = "A tray icon that watches your 3D printer's current job and tells you when it finishes or fails."
+dynamic = ["version"]
+description = "A tray icon that watches your Klipper 3D printers and tells you when a print finishes, fails or needs you."
 readme = "README.md"
 requires-python = ">=3.12"
-dependencies = ["PySide6>=6.6"]
-dynamic = ["version"]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Christopher Eslick" }]
+keywords = ["3d-printing", "klipper", "moonraker", "tray", "notifications", "monitor", "creality", "k2"]
 classifiers = [
-    "Programming Language :: Python :: 3",
-    "Operating System :: POSIX :: Linux",
+    "Development Status :: 3 - Alpha",
+    "Environment :: X11 Applications :: Qt",
+    "Environment :: MacOS X",
+    "Environment :: Win32 (MS Windows)",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Manufacturing",
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",
-    "Environment :: X11 Applications :: Qt",
+    "Operating System :: POSIX :: Linux",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Printing",
+    "Topic :: System :: Monitoring",
+    "Typing :: Typed",
 ]
+dependencies = ["PySide6>=6.6"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "mypy"]
-demo = ["pillow"]
+dev = ["pytest>=8.0", "ruff==0.17.6", "mypy==2.4.1"]
+demo = ["pillow>=10"]
+bundle = ["pyinstaller>=6.10", "pillow>=10"]
 
 [project.scripts]
 3dprintmon = "printmon.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/drak42/3dprintmon"
+Repository = "https://github.com/drak42/3dprintmon"
+Issues = "https://github.com/drak42/3dprintmon/issues"
+Changelog = "https://github.com/drak42/3dprintmon/blob/main/CHANGELOG.md"
+Funding = "https://buymeacoffee.com/drak42"
 
 [tool.setuptools.dynamic]
 version = { attr = "printmon.version.__version__" }
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+printmon = ["py.typed"]
 
 [tool.ruff]
 line-length = 100

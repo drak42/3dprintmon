@@ -1,12 +1,13 @@
 """Tests for reading Moonraker's status and turning it into words."""
 
 from conftest import k2_status
+from printmon.fileinfo import FileInfo
 from printmon.status import JobState, PrinterStatus, Temperature, format_duration, parse_status
 
 
 def test_a_printing_job_is_read_with_progress_times_and_temperatures() -> None:
     """A K2-shaped answer gives the job, file, progress, remaining time and temperatures."""
-    status = parse_status("K2", k2_status(), estimated_seconds=4800.0)
+    status = parse_status("K2", k2_status(), FileInfo(estimated_seconds=4800.0))
 
     assert status.online and status.klippy_ready
     assert status.job is JobState.PRINTING
@@ -54,7 +55,7 @@ def test_unknown_states_and_missing_objects_do_not_break_reading() -> None:
 
 def test_summaries_read_naturally() -> None:
     """The one-line summary gives what matters for each state."""
-    printing = parse_status("K2", k2_status(), estimated_seconds=4800.0)
+    printing = parse_status("K2", k2_status(), FileInfo(estimated_seconds=4800.0))
     failed = parse_status("K2", k2_status(state="error", message="Filament runout"))
     idle = parse_status("K2", k2_status(state="standby"))
     offline = PrinterStatus(printer="K2", online=False, message="Connection refused")

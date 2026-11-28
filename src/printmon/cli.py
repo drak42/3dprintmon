@@ -2,8 +2,8 @@
 
 ``3dprintmon`` starts the tray icon. ``3dprintmon status`` checks every printer
 once and prints a line each, without starting the tray. ``add``, ``remove`` and
-``list`` manage the printers in the settings file, and ``config-path`` says
-where it is. Qt is only imported when the tray starts, so the other commands
+``list`` manage the printers in the settings file, ``config-path`` says
+where it is, and ``autostart`` turns starting at login on or off. Qt is only imported when the tray starts, so the other commands
 work without a display.
 """
 
@@ -55,6 +55,8 @@ def build_parser() -> argparse.ArgumentParser:
     remove.add_argument("name")
     commands.add_parser("list", help="list the printers being watched")
     commands.add_parser("config-path", help="print where the settings file is")
+    autostart = commands.add_parser("autostart", help="start 3dprintmon when you log in")
+    autostart.add_argument("state", choices=("on", "off", "status"))
     return parser
 
 
@@ -70,6 +72,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         if args.command == "config-path":
             print(path)
             return EXIT_SUCCESS
+        if args.command == "autostart":
+            return _autostart(args.state)
         settings = load_settings(path)
         if args.printer:
             settings = _settings_for_urls(settings, args.printer)
@@ -83,7 +87,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             return _list(settings, path)
         if args.command == "status":
             return _status(settings)
-    except (ConfigError, ValueError, OSError) as error:
+    except (ConfigError, ValueError, OSError) as error:  # AutostartError is an OSError
         print(f"3dprintmon: {error}", file=sys.stderr)
         return EXIT_FAILURE
 
@@ -137,6 +141,23 @@ def _list(settings: Settings, path: Path) -> int:
         print(f"{printer.name}: {printer.url}")
     events = ", ".join(sorted(kind.value for kind in settings.notify)) or "none"
     print(f"Checked every {settings.poll_seconds:g} s; notifying about: {events}")
+    return EXIT_SUCCESS
+
+
+def _autostart(state: str) -> int:
+    """Turn starting at login on or off, or say whether it is on."""
+    from printmon.autostart import Autostart
+
+    autostart = Autostart()
+    if state == "on":
+        autostart.enable()
+        print(f"3dprintmon will start when you log in ({autostart.location}).")
+    elif state == "off":
+        autostart.disable()
+        print("3dprintmon will no longer start when you log in.")
+    else:
+        enabled = autostart.is_enabled()
+        print(f"Starting at login is {'on' if enabled else 'off'} ({autostart.location}).")
     return EXIT_SUCCESS
 
 

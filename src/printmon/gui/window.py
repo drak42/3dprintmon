@@ -1,5 +1,8 @@
 """The status window: one card per printer with its job, progress, times and temperatures.
 
+Each card also shows the job's thumbnail (from its G-code) and, while
+printing, a camera picture when one is available.
+
 The window is small and stays out of the way: closing it only hides it, and
 the tray menu shows it again. It shows what it is given; checking printers is
 the tray app's job.
@@ -8,7 +11,7 @@ the tray app's job.
 from collections.abc import Sequence
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QPixmap
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -21,6 +24,9 @@ from PySide6.QtWidgets import (
 from printmon.gui.icons import draw_pixmap
 from printmon.monitor import overall
 from printmon.status import JobState, PrinterStatus, Temperature, format_duration
+
+THUMBNAIL_SIZE = 96
+CAMERA_WIDTH = 320
 
 
 class PrinterCard(QFrame):
@@ -42,15 +48,29 @@ class PrinterCard(QFrame):
         self._temps = QLabel()
         self._message = QLabel()
         self._message.setWordWrap(True)
+        self._thumbnail = QLabel()
+        self._thumbnail.setFixedSize(THUMBNAIL_SIZE, THUMBNAIL_SIZE)
+        self._thumbnail.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._thumbnail.hide()
+        self._thumbnail_data: bytes | None = None
+        self._camera = QLabel()
+        self._camera.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self._camera.hide()
 
         header = QHBoxLayout()
         header.addWidget(self._badge)
         header.addWidget(self._title, 1)
         header.addWidget(self._state)
+        details = QVBoxLayout()
+        for widget in (self._file, self._progress, self._times, self._temps, self._message):
+            details.addWidget(widget)
+        body = QHBoxLayout()
+        body.addWidget(self._thumbnail, 0, Qt.AlignmentFlag.AlignTop)
+        body.addLayout(details, 1)
         layout = QVBoxLayout(self)
         layout.addLayout(header)
-        for widget in (self._file, self._progress, self._times, self._temps, self._message):
-            layout.addWidget(widget)
+        layout.addLayout(body)
+        layout.addWidget(self._camera)
 
     def show_status(self, status: PrinterStatus) -> None:
         """Show ``status`` on the card."""
@@ -92,6 +112,39 @@ class PrinterCard(QFrame):
 
         self._message.setText(status.message)
         self._message.setVisible(bool(status.message))
+        self._show_thumbnail(status.thumbnail if shows_job else None)
+        if not status.is_active:
+            self.show_camera(None)
+
+    def show_camera(self, picture: bytes | None) -> None:
+        """Show a camera picture under the job, or hide it (None)."""
+        pixmap = QPixmap()
+        if picture is None or not pixmap.loadFromData(picture):
+            self._camera.hide()
+            return
+        self._camera.setPixmap(
+            pixmap.scaledToWidth(CAMERA_WIDTH, Qt.TransformationMode.SmoothTransformation)
+        )
+        self._camera.show()
+
+    def _show_thumbnail(self, picture: bytes | None) -> None:
+        """Show the job's thumbnail, loading it only when it changes."""
+        if picture == self._thumbnail_data:
+            return
+        self._thumbnail_data = picture
+        pixmap = QPixmap()
+        if picture is None or not pixmap.loadFromData(picture):
+            self._thumbnail.hide()
+            return
+        self._thumbnail.setPixmap(
+            pixmap.scaled(
+                THUMBNAIL_SIZE,
+                THUMBNAIL_SIZE,
+                Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
+        self._thumbnail.show()
 
 
 class StatusWindow(QWidget):
@@ -120,6 +173,12 @@ class StatusWindow(QWidget):
             card = self._cards.get(status.printer)
             if card is not None:
                 card.show_status(status)
+
+    def show_camera(self, printer: str, picture: bytes | None) -> None:
+        """Show (or hide, with None) a printer's camera picture."""
+        card = self._cards.get(printer)
+        if card is not None:
+            card.show_camera(picture)
 
     def closeEvent(self, event: QCloseEvent) -> None:  # noqa: N802 (Qt's name)
         """Hide instead of closing, so the tray keeps running."""

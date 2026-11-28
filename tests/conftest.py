@@ -2,17 +2,40 @@
 
 import json
 import os
+import struct
 import threading
+import zlib
 from collections.abc import Iterator
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+
+
+
+def make_png(width: int = 2, height: int = 2) -> bytes:
+    """Return a valid grey PNG picture of the given size."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data))
+
+    rows = b"".join(b"\x00" + b"\x80\x80\x80" * width for _ in range(height))
+    header = struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", zlib.compress(rows))
+        + chunk(b"IEND", b"")
+    )
+
+
+PNG = make_png()
+"""A small valid PNG picture."""
 
 
 @pytest.fixture(autouse=True)
@@ -50,6 +73,12 @@ class FakeMoonraker:
     url: str = ""
     status: dict[str, Any] = field(default_factory=k2_status)
     estimated_time: float | None = 4800.0
+    metadata_thumbnail: bytes | None = None
+    files: dict[str, bytes] = field(default_factory=dict)
+    """G-code files served from /server/files/gcodes/ (with Range support)."""
+
+    webcams: list[dict[str, Any]] = field(default_factory=list)
+    snapshot: bytes = PNG
     requests: list[tuple[str, dict[str, str]]] = field(default_factory=list)
     fail_with: int | None = None
 
@@ -70,13 +99,47 @@ def fake_moonraker() -> Iterator[FakeMoonraker]:
                 body: Any = {"result": {"eventtime": 1.0, "status": fake.status}}
             elif parts.path == "/server/files/metadata":
                 name = parse_qs(parts.query).get("filename", [""])[0]
-                body = {"result": {"filename": name, "estimated_time": fake.estimated_time}}
+                result: dict[str, Any] = {"filename": name, "estimated_time": fake.estimated_time}
+                if fake.metadata_thumbnail is not None:
+                    result["thumbnails"] = [
+                        {"width": 32, "height": 32, "relative_path": ".thumbs/small.png"},
+                        {"width": 300, "height": 300, "relative_path": ".thumbs/big.png"},
+                    ]
+                body = {"result": result}
+            elif parts.path == "/server/webcams/list":
+                body = {"result": {"webcams": fake.webcams}}
+            elif parts.path == "/snapshot":
+                self._send(200, fake.snapshot, "image/png")
+                return
+            elif parts.path.startswith("/server/files/gcodes/"):
+                name = unquote(parts.path.removeprefix("/server/files/gcodes/"))
+                if name.endswith(".thumbs/big.png") and fake.metadata_thumbnail is not None:
+                    self._send(200, fake.metadata_thumbnail, "image/png")
+                    return
+                if name not in fake.files:
+                    self.send_error(404)
+                    return
+                self._send_range(fake.files[name])
+                return
             else:
                 self.send_error(404)
                 return
-            data = json.dumps(body).encode()
-            self.send_response(200)
-            self.send_header("Content-Type", "application/json")
+            self._send(200, json.dumps(body).encode(), "application/json")
+
+        def _send_range(self, data: bytes) -> None:
+            spec = self.headers.get("Range", "")
+            if spec.startswith("bytes=-"):
+                part = data[-int(spec.removeprefix("bytes=-")):]
+            elif spec.startswith("bytes="):
+                start, _, end = spec.removeprefix("bytes=").partition("-")
+                part = data[int(start): int(end) + 1 if end else None]
+            else:
+                part = data
+            self._send(206 if spec else 200, part, "text/plain")
+
+        def _send(self, code: int, data: bytes, content_type: str) -> None:
+            self.send_response(code)
+            self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)

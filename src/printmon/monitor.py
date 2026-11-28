@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from enum import Enum
 
 from printmon.config import PrinterConfig, Settings
-from printmon.events import Event, detect_events
+from printmon.events import Event, JobTracker
 from printmon.moonraker import MoonrakerClient
 from printmon.status import JobState, PrinterStatus
 
@@ -51,22 +51,40 @@ class Monitor:
     def __init__(self, settings: Settings, client_factory: ClientFactory = _client_for) -> None:
         """Create a monitor for the printers in ``settings``."""
         self._settings = settings
-        self._clients = [client_factory(printer) for printer in settings.printers]
-        self._last: dict[str, PrinterStatus] = {}
+        self.clients = [client_factory(printer) for printer in settings.printers]
+        self._trackers = {
+            printer.name: JobTracker(settings.almost_done_minutes) for printer in settings.printers
+        }
 
     def check(self) -> CheckResult:
         """Check every printer and return their statuses and the events since the last check."""
-        if len(self._clients) > 1:
-            with ThreadPoolExecutor(max_workers=len(self._clients)) as pool:
-                statuses = tuple(pool.map(lambda client: client.status(), self._clients))
-        else:
-            statuses = tuple(client.status() for client in self._clients)
+        statuses = self.statuses()
         events: list[Event] = []
         for status in statuses:
-            found = detect_events(self._last.get(status.printer), status)
-            events += [event for event in found if event.kind in self._settings.notify]
-            self._last[status.printer] = status
+            events += self.feed(status)
         return CheckResult(statuses, tuple(events))
+
+    def statuses(self) -> tuple[PrinterStatus, ...]:
+        """Check every printer (at the same time when there are several) without deciding events.
+
+        The tray calls this in a background thread, then :meth:`feed` with each
+        status on its own thread, so events are worked out in one place.
+        """
+        if len(self.clients) > 1:
+            with ThreadPoolExecutor(max_workers=len(self.clients)) as pool:
+                return tuple(pool.map(lambda client: client.status(), self.clients))
+        return tuple(client.status() for client in self.clients)
+
+    def client(self, name: str) -> MoonrakerClient | None:
+        """Return the client of the printer called ``name``."""
+        return next((client for client in self.clients if client.name == name), None)
+
+    def feed(self, status: PrinterStatus) -> list[Event]:
+        """Return the wanted events for a new status of one printer (from a check or live)."""
+        tracker = self._trackers.setdefault(
+            status.printer, JobTracker(self._settings.almost_done_minutes)
+        )
+        return [event for event in tracker.feed(status) if event.kind in self._settings.notify]
 
 
 def overall(statuses: Sequence[PrinterStatus]) -> tuple[Overall, float | None]:

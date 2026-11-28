@@ -13,19 +13,19 @@ details of each release.
 - Checked against a real Creality K2 Plus (status command, and the tray code
   offscreen); not yet tried in a real desktop tray on each system.
 
-## Next
+## Next: 0.2.0, the first public release
 
+- Live updates, first-layer and almost-done notices, hard-to-miss failures,
+  quiet hours and snooze, thumbnails and camera pictures, a settings window,
+  starting at login, and packaged apps for Windows, macOS and Linux.
+- The repository made public and the package published on PyPI.
 - Try the tray and notifications on real Linux, macOS and Windows desktops.
 
 ## Later
 
-- **Start with the computer** (`3dprintmon autostart on`): a desktop entry on
-  Linux, a login item on macOS, a Startup shortcut on Windows.
 - **OctoPrint** printers.
-- **Thumbnail** of the current print in the window, from Moonraker's file metadata.
-- **Settings window** for adding printers and choosing notifications without
-  editing the file.
-- **Layer progress** where the printer reports it.
-- **Faster updates** through Moonraker's websocket instead of checking every few seconds.
-- **Sound** with notifications, optionally.
-- **Packaged downloads** (a Windows installer, a macOS app) for people without Python.
+- **Layer progress** (layer N of M) in the window where the printer reports it.
+- **Print history:** a log of finished and failed prints with their times.
+- **Signed apps** for macOS and Windows, so the first-start warnings go away.
+- **Intel Mac** download (the packaged macOS app is for Apple silicon).
+- **A shared printer list with BatchSlicer**, so printers are set up once.

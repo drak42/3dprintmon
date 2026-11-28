@@ -1,0 +1,20 @@
+name: Feature request
+description: An idea that would make 3dprintmon more useful.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What would you like to do?
+      description: The situation and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How could 3dprintmon help?
+      description: What you imagine it doing. Other tools that do it well are useful examples.
+  - type: input
+    id: printer
+    attributes:
+      label: Printer and firmware (if it matters)

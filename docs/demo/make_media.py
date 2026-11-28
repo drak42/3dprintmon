@@ -18,24 +18,40 @@ import subprocess
 import sys
 import tempfile
 from collections.abc import Sequence
+from dataclasses import replace
+from datetime import datetime, time
+from functools import cache
 from pathlib import Path
 
-from PIL import Image
-from PySide6.QtCore import QBuffer, QIODevice, QRect, Qt
-from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPixmap
-from PySide6.QtWidgets import QApplication
+sys.path.insert(0, str(Path(__file__).parent))
 
-from printmon.config import PrinterConfig, Settings
-from printmon.events import Event, EventKind
-from printmon.gui.icons import draw_pixmap
-from printmon.gui.tray import TrayApp
-from printmon.monitor import CheckResult, overall
-from printmon.status import JobState, PrinterStatus, Temperature
+from PIL import Image  # noqa: E402
+from PySide6.QtCore import QBuffer, QIODevice, QRect, Qt  # noqa: E402
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QImage, QPainter, QPixmap  # noqa: E402
+from PySide6.QtWidgets import QApplication  # noqa: E402
+from sample_thumbnail import sample_thumbnail  # noqa: E402
+
+from printmon.config import PrinterConfig, Settings  # noqa: E402
+from printmon.events import Event, EventKind  # noqa: E402
+from printmon.gui.alert import AlertWindow  # noqa: E402
+from printmon.gui.icons import draw_pixmap  # noqa: E402
+from printmon.gui.settings_dialog import SettingsDialog  # noqa: E402
+from printmon.gui.tray import TrayApp  # noqa: E402
+from printmon.gui.window import StatusWindow  # noqa: E402
+from printmon.monitor import CheckResult, Overall, overall  # noqa: E402
+from printmon.policy import QuietHours, SoundMode  # noqa: E402
+from printmon.status import JobState, PrinterStatus, Temperature  # noqa: E402
 
 OUT = Path("docs/images")
 WIDTH, HEIGHT = 840, 420
-JOB = "TRX-4_Stand_front_PETG_2h44m.gcode"
+JOB = "bracket_PETG_2h44m.gcode"
 TOTAL = 2 * 3600 + 44 * 60
+
+
+@cache
+def thumbnail() -> bytes:
+    """Return the sample part's thumbnail (drawn once, after Qt has started)."""
+    return sample_thumbnail()
 
 
 def k2(progress: float, job: JobState = JobState.PRINTING) -> PrinterStatus:
@@ -51,6 +67,7 @@ def k2(progress: float, job: JobState = JobState.PRINTING) -> PrinterStatus:
         remaining_seconds=None if done else TOTAL * (1 - progress),
         extruder=Temperature(40 if done else 249.6, 0 if done else 250),
         bed=Temperature(55 if done else 70.1, 0 if done else 70),
+        thumbnail=thumbnail(),
     )
 
 
@@ -103,7 +120,7 @@ def frame(tray: TrayApp, statuses: Sequence[PrinterStatus], notice: Event | None
 
     # The status window.
     window = tray.window
-    window.resize(370, window.sizeHint().height())
+    window.resize(400, window.sizeHint().height())
     QApplication.processEvents()
     shot = window.grab()
     painter.fillRect(QRect(26, 54, shot.width() + 8, shot.height() + 34), QColor("#b9c0c8"))
@@ -141,8 +158,8 @@ def make_gif(app: QApplication) -> None:
     settings = Settings(
         printers=(PrinterConfig("K2 Plus", "http://k2:7125"), PrinterConfig("Ender-3 V3 SE", "http://e3:7125"))
     )
-    tray = TrayApp(app, settings)
-    finished = Event(EventKind.FINISHED, "K2 Plus: print finished", "TRX-4_Stand_front_PETG_2h44m in 2h 44m.")
+    tray = TrayApp(app, settings, autostart=NoAutostart())  # type: ignore[arg-type]
+    finished = Event(EventKind.FINISHED, "K2 Plus: print finished", "bracket_PETG_2h44m in 2h 44m.")
     frames: list[tuple[QPixmap, int]] = []
     for progress in (0.86, 0.9, 0.94, 0.97, 0.99):
         frames.append((frame(tray, [k2(progress), ENDER], None), 700))
@@ -160,16 +177,99 @@ def make_gif(app: QApplication) -> None:
     )
 
 
+def make_window(app: QApplication) -> None:
+    """Write ``status-window.png``: the window with a print running and one finished."""
+    window = StatusWindow(["K2 Plus", "Ender-3 V3 SE"])
+    finished = replace(
+        ENDER, job=JobState.COMPLETE, filename="clip_PLA_45m.gcode", progress=1.0,
+        print_seconds=2700, extruder=Temperature(41, 0), bed=Temperature(38, 0),
+    )
+    window.show_statuses([k2(0.62), finished])
+    window.resize(400, window.sizeHint().height())
+    window.show()
+    QApplication.processEvents()
+    window.grab().save(str(OUT / "status-window.png"))
+    window.hide()
+
+
+def make_icons(app: QApplication) -> None:
+    """Write ``tray-icons.png``: every state's icon with its name."""
+    states = [
+        (Overall.PRINTING, 0.62, "Printing"),
+        (Overall.PAUSED, 0.4, "Paused"),
+        (Overall.FINISHED, None, "Finished"),
+        (Overall.PROBLEM, None, "Problem"),
+        (Overall.IDLE, None, "Idle"),
+        (Overall.OFFLINE, None, "Offline"),
+    ]
+    strip = QPixmap(len(states) * 110, 120)
+    strip.fill(QColor("white"))
+    painter = QPainter(strip)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+    font = QFont()
+    font.setPointSize(11)
+    painter.setFont(font)
+    for number, (state, progress, label) in enumerate(states):
+        painter.drawPixmap(number * 110 + 23, 12, draw_pixmap(state, progress, 64))
+        painter.setPen(QColor("#222"))
+        painter.drawText(QRect(number * 110, 82, 110, 30), Qt.AlignmentFlag.AlignCenter, label)
+    painter.end()
+    strip.save(str(OUT / "tray-icons.png"))
+
+
 def make_menu(app: QApplication) -> None:
     """Write ``tray-menu.png``: the tray menu with two printers."""
     settings = Settings(
         printers=(PrinterConfig("K2 Plus", "http://k2:7125"), PrinterConfig("Ender-3 V3 SE", "http://e3:7125"))
     )
-    tray = TrayApp(app, settings)
+    tray = TrayApp(app, settings, autostart=NoAutostart())  # type: ignore[arg-type]
     tray.show_result(CheckResult((k2(0.62), ENDER), ()))
     menu = tray.tray.contextMenu()
     menu.adjustSize()
     menu.grab().save(str(OUT / "tray-menu.png"))
+
+
+class NoAutostart:
+    """Stands in for starting at login, so making pictures never touches it."""
+
+    def is_enabled(self) -> bool:
+        return True
+
+    def enable(self) -> None:
+        pass
+
+    def disable(self) -> None:
+        pass
+
+
+def make_settings(app: QApplication) -> None:
+    """Write ``settings-window.png``: the settings window with two printers."""
+    settings = Settings(
+        printers=(
+            PrinterConfig("K2 Plus", "http://192.168.1.20:7125", web_url="http://192.168.1.20"),
+            PrinterConfig("Voron", "http://voron.local:7125", camera_url="http://voron.local/webcam/?action=snapshot"),
+        ),
+        quiet_hours=QuietHours(time(22, 0), time(7, 0)),
+        sound=SoundMode.PROBLEMS,
+    )
+    dialog = SettingsDialog(settings, autostart_on=True)
+    dialog.resize(760, dialog.sizeHint().height())
+    dialog.show()
+    QApplication.processEvents()
+    dialog.grab().save(str(OUT / "settings-window.png"))
+    dialog.hide()
+
+
+def make_alert(app: QApplication) -> None:
+    """Write ``alert-window.png``: a failure held on screen until dismissed."""
+    alerts = AlertWindow()
+    alerts.add(
+        Event(EventKind.FAILED, "K2 Plus: print failed", "bracket_PETG_2h44m: Filament runout detected"),
+        datetime(2026, 11, 28, 3, 12),
+    )
+    QApplication.processEvents()
+    alerts.grab().save(str(OUT / "alert-window.png"))
+    alerts.dismiss()
 
 
 def make_terminal(printer: str, show_as: str) -> None:
@@ -225,9 +325,15 @@ def main() -> None:
     assert isinstance(app, QApplication)
     OUT.mkdir(parents=True, exist_ok=True)
     make_gif(app)
+    make_window(app)
+    make_icons(app)
     make_menu(app)
+    make_settings(app)
+    make_alert(app)
     make_terminal(args.printer, args.show_as)
-    print("Wrote demo.gif, tray-menu.png and terminal.png in", OUT)
+    print("Wrote demo.gif, status-window.png, tray-icons.png, tray-menu.png, settings-window.png, alert-window.png and terminal.png in", OUT)
+    sys.stdout.flush()
+    os._exit(0)  # skip Qt's teardown of the offscreen windows, which can crash
 
 
 if __name__ == "__main__":

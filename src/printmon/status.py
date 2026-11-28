@@ -8,10 +8,12 @@ tooltip and the terminal. It does not contact printers or decide what to
 notify about.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import Enum
 from pathlib import PurePosixPath
 from typing import Any
+
+from printmon.fileinfo import FileInfo
 
 
 class JobState(Enum):
@@ -74,6 +76,14 @@ class PrinterStatus:
 
     extruder: Temperature | None = None
     bed: Temperature | None = None
+    current_layer: int | None = None
+    total_layers: int | None = None
+    z_height: float | None = None
+    """The nozzle's height above the bed, in mm."""
+
+    first_layer_height: float | None = None
+    thumbnail: bytes | None = field(default=None, compare=False, repr=False)
+    """The job's PNG preview picture, if the file has one."""
 
     @property
     def is_active(self) -> bool:
@@ -109,13 +119,15 @@ class PrinterStatus:
 def parse_status(
     printer: str,
     objects: dict[str, Any],
-    estimated_seconds: float | None = None,
+    info: FileInfo | None = None,
 ) -> PrinterStatus:
     """Return the status in Moonraker's ``/printer/objects/query`` ``status`` object.
 
-    ``estimated_seconds`` is the slicer's estimate for the whole file, if
-    known; remaining time is taken from it, or else worked out from progress.
+    ``info`` is what the job's file says about itself, if known: remaining time
+    is taken from its estimate (or else worked out from progress), and it gives
+    the layer count, first layer height and thumbnail.
     """
+    info = info or FileInfo()
     stats = _mapping(objects.get("print_stats"))
     webhooks = _mapping(objects.get("webhooks"))
     display = _mapping(objects.get("display_status"))
@@ -130,6 +142,12 @@ def parse_status(
     if progress is None:
         progress = _number(sdcard.get("progress"))
     print_seconds = _number(stats.get("print_duration"))
+    layers = _mapping(stats.get("info"))
+    position = _mapping(objects.get("gcode_move")).get("gcode_position")
+    z_height = _number(position[2]) if isinstance(position, list) and len(position) > 2 else None
+    if z_height is None:
+        z_height = _number(stats.get("z_pos"))  # Creality's own field
+    total_layers = _integer(layers.get("total_layer")) or info.total_layers
     message = str(stats.get("message") or "")
     if not klippy_ready:
         message = str(webhooks.get("state_message") or message)
@@ -141,10 +159,15 @@ def parse_status(
         filename=str(stats["filename"]) if stats.get("filename") else None,
         progress=progress,
         print_seconds=print_seconds,
-        remaining_seconds=_remaining(job, progress, print_seconds, estimated_seconds),
+        remaining_seconds=_remaining(job, progress, print_seconds, info.estimated_seconds),
         message=message.strip(),
         extruder=_temperature(objects.get("extruder")),
         bed=_temperature(objects.get("heater_bed")),
+        current_layer=_integer(layers.get("current_layer")),
+        total_layers=total_layers,
+        z_height=z_height,
+        first_layer_height=info.first_layer_height,
+        thumbnail=info.thumbnail,
     )
 
 
@@ -188,6 +211,12 @@ def _temperature(value: Any) -> Temperature | None:
 def _mapping(value: Any) -> dict[str, Any]:
     """Return ``value`` if it is a dict, else an empty dict."""
     return value if isinstance(value, dict) else {}
+
+
+def _integer(value: Any) -> int | None:
+    """Return ``value`` as an int, or None if it is not a whole number."""
+    number = _number(value)
+    return int(number) if number is not None and number == int(number) else None
 
 
 def _number(value: Any) -> float | None:

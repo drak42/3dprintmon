@@ -85,3 +85,43 @@ def test_wrong_settings_are_reported_clearly(tmp_path: Path, text: str, message:
 
     with pytest.raises(ConfigError, match=message):
         load_settings(path)
+
+
+def test_the_new_settings_survive_saving_and_loading(tmp_path: Path) -> None:
+    """Quiet hours, sound, alert, live updates, camera and almost-done are kept."""
+    from datetime import time
+
+    from printmon.policy import QuietHours, SoundMode
+
+    settings = Settings(
+        printers=(PrinterConfig("K2", "http://k2:7125", camera_url="http://k2:8080/snapshot"),),
+        almost_done_minutes=15,
+        quiet_hours=QuietHours(time(22, 30), time(6, 45)),
+        sound=SoundMode.ALL,
+        alert_problems=False,
+        live_updates=False,
+        camera=False,
+    )
+    path = tmp_path / "config.toml"
+
+    save_settings(settings, path)
+
+    assert load_settings(path) == settings
+
+
+@pytest.mark.parametrize(
+    ("text", "message"),
+    [
+        ("almost_done_minutes = -1", "almost_done_minutes"),
+        ('quiet_hours = "late"', "Quiet hours must look like"),
+        ('sound = "loud"', "sound must be one of"),
+        ('live_updates = "yes"', "live_updates must be true or false"),
+    ],
+)
+def test_wrong_new_settings_are_reported(tmp_path: Path, text: str, message: str) -> None:
+    """Mistakes in the new settings name the setting."""
+    path = tmp_path / "config.toml"
+    path.write_text(text, encoding="utf-8")
+
+    with pytest.raises(ConfigError, match=message):
+        load_settings(path)

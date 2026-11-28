@@ -24,7 +24,7 @@ def test_the_estimate_is_asked_once_per_file(fake_moonraker: FakeMoonraker) -> N
     for _ in range(3):
         client.status()
 
-    metadata = [path for path, _ in fake_moonraker.requests if path.startswith("/server/files")]
+    metadata = [path for path, _ in fake_moonraker.requests if path.startswith("/server/files/metadata")]
     assert len(metadata) == 1
 
 
@@ -71,3 +71,49 @@ def test_a_non_http_address_is_refused() -> None:
     """Only http and https addresses are accepted."""
     with pytest.raises(ValueError, match="Not a printer address"):
         normalise_url("ftp://printer")
+
+
+def test_file_info_comes_from_the_file_when_moonraker_has_none(fake_moonraker: FakeMoonraker) -> None:
+    """Like a K2: no indexed metadata, so the file's own start and end are read (partially)."""
+    from test_fileinfo import HEAD, TAIL
+
+    fake_moonraker.estimated_time = None
+    fake_moonraker.files["kit/bracket.gcode"] = (HEAD + "\n" + "G1 X1\n" * 50000 + TAIL).encode()
+
+    status = MoonrakerClient("K2", fake_moonraker.url).status()
+
+    assert status.remaining_seconds == 5138 - 1200
+    assert status.total_layers == 66
+    assert status.thumbnail is not None and status.thumbnail.startswith(b"\x89PNG")
+    ranges = [headers.get("Range") for path, headers in fake_moonraker.requests if "gcodes" in path]
+    assert ranges == ["bytes=0-196607", "bytes=-65536"]
+
+
+def test_an_indexed_thumbnail_is_used(fake_moonraker: FakeMoonraker) -> None:
+    """Moonraker's own thumbnail list is used when it has one (the largest up to 400 px)."""
+    from conftest import PNG
+
+    fake_moonraker.metadata_thumbnail = PNG
+
+    status = MoonrakerClient("K2", fake_moonraker.url).status()
+
+    assert status.thumbnail == PNG
+    assert any(path.endswith("kit/.thumbs/big.png") for path, _ in fake_moonraker.requests)
+
+
+def test_a_camera_snapshot_comes_from_the_webcam_list(fake_moonraker: FakeMoonraker) -> None:
+    """Without a configured URL, Moonraker's first enabled webcam is used; no webcam gives None."""
+    from conftest import PNG
+
+    client = MoonrakerClient("K2", fake_moonraker.url)
+    assert client.snapshot() is None
+
+    fake_moonraker.webcams = [{"name": "cam", "enabled": True, "snapshot_url": "/snapshot"}]
+    assert client.snapshot() == PNG
+    assert client.snapshot(fake_moonraker.url + "/snapshot") == PNG
+
+
+def test_the_websocket_address_follows_the_printers() -> None:
+    """ws:// for http, wss:// for https, at /websocket."""
+    assert MoonrakerClient("K2", "http://k2:7125").websocket_url == "ws://k2:7125/websocket"
+    assert MoonrakerClient("K2", "https://k2").websocket_url == "wss://k2/websocket"

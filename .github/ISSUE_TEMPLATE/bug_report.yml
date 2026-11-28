@@ -1,0 +1,49 @@
+name: Bug report
+description: Something doesn't work as described in the README.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a problem. The details below let it be reproduced.
+        Please remove anything private (printer addresses, API keys).
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: status
+    attributes:
+      label: Output of `3dprintmon status` and `3dprintmon --version`
+      render: text
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System
+      options:
+        - Linux
+        - macOS
+        - Windows
+    validations:
+      required: true
+  - type: input
+    id: desktop
+    attributes:
+      label: Desktop and how 3dprintmon is installed
+      placeholder: Ubuntu 24.04 GNOME with AppIndicator; pipx (or the packaged download)
+  - type: input
+    id: printer
+    attributes:
+      label: Printer and firmware
+      placeholder: Creality K2 Plus, stock firmware (or Voron with Mainsail)
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: Run `3dprintmon --debug` in a terminal and paste what it prints around the problem.
+      render: text
