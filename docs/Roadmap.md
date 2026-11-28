@@ -5,14 +5,17 @@ details of each release.
 
 ## Done
 
-Nothing released yet.
-
-## Next: 0.1.0, the first release
+### 0.1.0 (2026-11-28): the first release
 
 - Tray icon, notifications and status window for several Moonraker printers.
 - `status`, `add`, `remove`, `list`, `config-path` commands.
 - Checks (ruff, mypy, pytest) on Linux, macOS and Windows in GitHub Actions.
-- Tried for real on Linux with a Creality K2 Plus.
+- Checked against a real Creality K2 Plus (status command, and the tray code
+  offscreen); not yet tried in a real desktop tray on each system.
+
+## Next
+
+- Try the tray and notifications on real Linux, macOS and Windows desktops.
 
 ## Later
 

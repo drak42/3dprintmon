@@ -6,6 +6,16 @@ All notable changes to 3dprintmon are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-28
+
+The first release: a tray icon that watches your Klipper printers and tells
+you when a print finishes or fails.
+
+![A print on a K2 Plus counting down to finished, with the 'print finished' notification](https://raw.githubusercontent.com/drak42/3dprintmon/main/docs/images/demo.gif)
+
+Try it: `pipx install git+https://github.com/drak42/3dprintmon.git@v0.1.0`, then
+`3dprintmon add "My printer" 192.168.1.20` and `3dprintmon`.
+
 ### Added
 
 - A tray icon that watches one or more Klipper printers through Moonraker,
@@ -25,4 +35,5 @@ All notable changes to 3dprintmon are recorded here. The format follows
   tray icons and menu, and the commands in a terminal, made by
   `docs/demo/make_media.py`.
 
-[Unreleased]: https://github.com/drak42/3dprintmon/commits/main
+[Unreleased]: https://github.com/drak42/3dprintmon/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/drak42/3dprintmon/releases/tag/v0.1.0
