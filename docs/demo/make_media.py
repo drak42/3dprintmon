@@ -42,7 +42,8 @@ from printmon.monitor import CheckResult, Overall, overall  # noqa: E402
 from printmon.policy import QuietHours, SoundMode  # noqa: E402
 from printmon.status import JobState, PrinterStatus, Temperature  # noqa: E402
 
-OUT = Path("docs/images")
+OUT = Path(__file__).resolve().parent.parent / "images"
+"""docs/images, wherever the script is run from."""
 WIDTH, HEIGHT = 840, 420
 JOB = "bracket_PETG_2h44m.gcode"
 TOTAL = 2 * 3600 + 44 * 60

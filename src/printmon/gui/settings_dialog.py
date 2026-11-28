@@ -3,7 +3,9 @@
 Everything here is also in the settings file; this window reads it into
 controls and builds new :class:`Settings` from them. Saving the file and
 applying the settings is the tray's job. **Test** checks a printer's address
-in the background, so the window never freezes.
+in the background, so the window never freezes. **Import from BatchSlicer**
+adds the printers set up there; an API key kept in an environment variable
+shows as ``$NAME`` in the API key column.
 """
 
 import threading
@@ -32,6 +34,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from printmon.batchslicer import BatchSlicerError, find_batchslicer, read_printers
 from printmon.config import MIN_POLL_SECONDS, PrinterConfig, Settings
 from printmon.events import EventKind
 from printmon.moonraker import MoonrakerClient, normalise_url
@@ -83,6 +86,8 @@ class SettingsDialog(QDialog):
         self.setWindowTitle("3dprintmon settings")
         self.setMinimumWidth(820)
         self._tester = _Tester()
+        self._row_urls: dict[str, str] = {}
+        """Addresses as set up, so a table address is not changed just by saving."""
         self._tester.done.connect(self._show_test_result)
 
         self._table = QTableWidget(0, len(COLUMNS))
@@ -101,16 +106,27 @@ class SettingsDialog(QDialog):
         remove.clicked.connect(self._remove_row)
         test = QPushButton("Test")
         test.clicked.connect(self._test_row)
+        self._import = QPushButton("Import from BatchSlicer")
+        self._import.clicked.connect(self._import_batchslicer)
+        if find_batchslicer() is None:
+            self._import.setEnabled(False)
+            self._import.setToolTip("BatchSlicer is not installed.")
         self._test_result = QLabel()
         self._test_result.setWordWrap(True)
         row_buttons = QHBoxLayout()
-        for button in (add, remove, test):
+        for button in (add, remove, test, self._import):
             row_buttons.addWidget(button)
         row_buttons.addWidget(self._test_result, 1)
         printers_box = QGroupBox("Printers")
         printers_layout = QVBoxLayout(printers_box)
         printers_layout.addWidget(self._table)
         printers_layout.addLayout(row_buttons)
+        self._shared = QCheckBox(
+            "Also watch the printers set up in BatchSlicer (read each time 3dprintmon starts)"
+        )
+        self._shared.setChecked(settings.batchslicer_printers)
+        self._shared.setEnabled(find_batchslicer() is not None or settings.batchslicer_printers)
+        printers_layout.addWidget(self._shared)
 
         self._events = {kind: QCheckBox(label) for kind, label in EVENT_LABELS.items()}
         notify_box = QGroupBox("Notify me when")
@@ -200,13 +216,15 @@ class SettingsDialog(QDialog):
             if name.casefold() in names:
                 raise ValueError(f"Two printers are called {name!r}; give each its own name.")
             names.add(name.casefold())
+            from_variable = key.startswith("$") and len(key) > 1
             printers.append(
                 PrinterConfig(
                     name=name,
-                    url=normalise_url(url),
+                    url=self._row_urls.get(url, normalise_url(url)),
                     web_url=web or None,
                     camera_url=camera or None,
-                    api_key=key or None,
+                    api_key=None if from_variable or not key else key,
+                    api_key_env=key[1:] if from_variable else None,
                 )
             )
         start, end = self._quiet_start.time(), self._quiet_end.time()
@@ -227,6 +245,7 @@ class SettingsDialog(QDialog):
             alert_problems=self._alert.isChecked(),
             live_updates=self._live.isChecked(),
             camera=self._camera.isChecked(),
+            batchslicer_printers=self._shared.isChecked(),
         )
 
     def _accept(self) -> None:
@@ -242,8 +261,13 @@ class SettingsDialog(QDialog):
         """Add a row for ``printer`` (or an empty one) to the table."""
         row = self._table.rowCount()
         self._table.insertRow(row)
+        if printer is not None:
+            self._row_urls[printer.url] = printer.url  # kept exactly as it was set up
+        key = ""
+        if printer is not None:
+            key = f"${printer.api_key_env}" if printer.api_key_env else printer.api_key or ""
         values = (
-            (printer.name, printer.url, printer.web_url, printer.camera_url, printer.api_key)
+            (printer.name, printer.url, printer.web_url, printer.camera_url, key)
             if printer
             else ("", "", "", "", "")
         )
@@ -253,6 +277,22 @@ class SettingsDialog(QDialog):
         if printer is None and first is not None:
             self._table.setCurrentCell(row, 0)
             self._table.editItem(first)
+
+    def _import_batchslicer(self) -> None:
+        """Add BatchSlicer's printers that are not in the table yet."""
+        try:
+            shared = read_printers()
+        except BatchSlicerError as error:
+            self._test_result.setText(str(error))
+            return
+        present = {self._cell(row, 0).casefold() for row in range(self._table.rowCount())}
+        added = [p for p in shared.printers if p.name.casefold() not in present]
+        for printer in added:
+            self._add_row(printer)
+        message = f"Imported {len(added)} printer{'s' if len(added) != 1 else ''} from BatchSlicer."
+        if shared.skipped:
+            message += " Skipped: " + "; ".join(shared.skipped)
+        self._test_result.setText(message)
 
     def _remove_row(self) -> None:
         """Remove the selected printer."""

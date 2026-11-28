@@ -42,7 +42,7 @@ ClientFactory = Callable[[PrinterConfig], MoonrakerClient]
 
 def _client_for(printer: PrinterConfig) -> MoonrakerClient:
     """Return a Moonraker client for a configured printer."""
-    return MoonrakerClient(printer.name, printer.url, api_key=printer.api_key)
+    return MoonrakerClient(printer.name, printer.url, api_key=printer.resolved_api_key())
 
 
 class Monitor:

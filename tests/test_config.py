@@ -125,3 +125,17 @@ def test_wrong_new_settings_are_reported(tmp_path: Path, text: str, message: str
 
     with pytest.raises(ConfigError, match=message):
         load_settings(path)
+
+
+def test_an_api_key_can_come_from_an_environment_variable(tmp_path: Path) -> None:
+    """api_key_env is saved by name and read from the environment when used."""
+    printer = PrinterConfig("lab", "http://lab:7125", api_key_env="LAB_KEY")
+    path = tmp_path / "config.toml"
+    save_settings(Settings(printers=(printer,), batchslicer_printers=True), path)
+
+    loaded = load_settings(path)
+    assert loaded.printers == (printer,) and loaded.batchslicer_printers
+    assert "LAB_KEY" in path.read_text() and loaded.printers[0].api_key is None
+    assert printer.resolved_api_key({"LAB_KEY": "secret"}) == "secret"
+    assert printer.resolved_api_key({}) is None
+    assert PrinterConfig("x", "http://x", api_key="k", api_key_env="LAB_KEY").resolved_api_key({}) == "k"

@@ -6,6 +6,16 @@ All notable changes to 3dprintmon are recorded here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- **Printers from BatchSlicer**, so each printer is set up once:
+  `3dprintmon import-batchslicer` and **Import from BatchSlicer** in the
+  settings window add them; `batchslicer_printers = true` (a tick in the
+  settings window) keeps watching them as they change, without copying them.
+  Needs BatchSlicer 0.24 or newer (`batchslicer printers --json`).
+- `api_key_env`: read a printer's API key from an environment variable
+  (shown as `$NAME` in the settings window).
+
 ## [0.2.0] - 2026-11-28
 
 The first public release, now on PyPI and as ready-to-run apps: live

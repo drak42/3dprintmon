@@ -277,3 +277,49 @@ def test_the_web_page_defaults_to_the_printers_address() -> None:
     """Without a web_url, the menu opens the printer's address without Moonraker's port."""
     assert web_url(PRINTERS[0]) == "http://192.168.1.20"
     assert web_url(PrinterConfig("K2", "http://k2:7125", web_url="http://k2:4408")) == "http://k2:4408"
+
+
+def test_a_key_from_a_variable_shows_as_dollar_name_and_survives_saving(app: Any) -> None:
+    """$NAME in the API key column means api_key_env; addresses are kept as set up."""
+    printer = PrinterConfig("lab", "http://lab", api_key_env="LAB_KEY")
+    dialog = SettingsDialog(Settings(printers=(printer,), batchslicer_printers=True), autostart_on=False)
+
+    assert dialog._cell(0, 4) == "$LAB_KEY"
+    assert dialog.settings().printers == (printer,)  # no :7125 added to an imported address
+    assert dialog.settings().batchslicer_printers
+
+
+def test_the_tray_watches_batchslicers_printers_without_saving_them(
+    app: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Shared printers are watched and shown in the menu, but the settings window edits only 3dprintmon's own."""
+    own = Settings(printers=(PrinterConfig("Mine", "http://mine:7125"),), live_updates=False, batchslicer_printers=True)
+    shared = (*own.printers, PrinterConfig("k2plus", "http://k2:7125"))
+    monkeypatch.setattr(
+        "printmon.gui.tray.with_shared_printers", lambda settings: settings.with_printers(shared)
+    )
+
+    tray = TrayApp(app, own, settings_path=tmp_path / "c.toml", autostart=FakeAutostart())  # type: ignore[arg-type]
+    TRAYS.append(tray)
+
+    assert [p.name for p in tray.settings.printers] == ["Mine", "k2plus"]
+    assert tray.own_settings == own
+    assert "k2plus: checking…" in [a.text() for a in tray.tray.contextMenu().actions()]
+
+
+def test_the_tray_carries_on_when_batchslicer_cannot_be_read(
+    app: Any, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Without BatchSlicer the tray watches its own printers and says why in the tooltip."""
+    from printmon.batchslicer import BatchSlicerError
+
+    def fail(settings: Settings) -> Settings:
+        raise BatchSlicerError("BatchSlicer is not installed")
+
+    monkeypatch.setattr("printmon.gui.tray.with_shared_printers", fail)
+    own = Settings(printers=PRINTERS, live_updates=False, batchslicer_printers=True)
+    tray = TrayApp(app, own, monitor=FakeMonitor(), settings_path=tmp_path / "c.toml", autostart=FakeAutostart())  # type: ignore[arg-type]
+    TRAYS.append(tray)
+
+    tray.show_result(CheckResult((), ()))
+    assert "BatchSlicer's printers: BatchSlicer is not installed" in tray.tray.toolTip()

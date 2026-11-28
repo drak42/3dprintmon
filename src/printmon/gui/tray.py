@@ -8,7 +8,10 @@ switched-off printer never freezes the tray. Every new status goes through
 notify; :func:`printmon.policy.deliver` decides how loudly (quiet hours,
 snooze, sound, the alert window). The menu snoozes notifications, opens the
 settings and each printer's web page, and turns starting at login on and off.
-Without a system tray (some Linux desktops), the status window is shown instead.
+With ``batchslicer_printers`` on, BatchSlicer's printers are watched too; they
+are read when the tray starts or the settings change, and never saved into
+3dprintmon's own list. Without a system tray (some Linux desktops), the status
+window is shown instead.
 """
 
 import logging
@@ -24,6 +27,7 @@ from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QApplication, QMenu, QMessageBox, QSystemTrayIcon
 
 from printmon.autostart import Autostart, AutostartError
+from printmon.batchslicer import BatchSlicerError, with_shared_printers
 from printmon.config import ConfigError, PrinterConfig, Settings, config_path, save_settings
 from printmon.events import Event
 from printmon.gui.alert import AlertWindow, Chime
@@ -115,7 +119,14 @@ class TrayApp(QObject):
         self._start_following()
 
     def _apply(self, settings: Settings, monitor: Monitor | None) -> None:
-        """Build the monitor, window and menu for ``settings``."""
+        """Build the monitor, window and menu for ``settings`` (plus BatchSlicer's printers)."""
+        self.own_settings = settings
+        self.shared_problem: str | None = None
+        try:
+            settings = with_shared_printers(settings)
+        except BatchSlicerError as error:
+            logger.warning("Not watching BatchSlicer's printers: %s", error)
+            self.shared_problem = str(error)
         self.settings = settings
         self._monitor = monitor or Monitor(settings)
         self._latest = {}
@@ -214,6 +225,8 @@ class TrayApp(QObject):
         state, progress = overall(result.statuses)
         self.tray.setIcon(draw_icon(state, progress))
         lines = [status.summary() for status in result.statuses] or ["No printers set up"]
+        if self.shared_problem:
+            lines.append(f"BatchSlicer's printers: {self.shared_problem}")
         if self.snoozed_until is not None and self._clock() < self.snoozed_until:
             lines.append(f"Notifications snoozed until {self.snoozed_until:%H:%M}")
         self.tray.setToolTip("\n".join(lines))
@@ -347,7 +360,7 @@ class TrayApp(QObject):
         """Show the settings window; save and apply what is chosen."""
         from printmon.gui.settings_dialog import SettingsDialog
 
-        dialog = SettingsDialog(self.settings, self._autostart_enabled())
+        dialog = SettingsDialog(self.own_settings, self._autostart_enabled())
         if not dialog.exec():
             return
         settings = dialog.settings()

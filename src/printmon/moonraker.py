@@ -209,10 +209,12 @@ class MoonrakerClient:
             raise PrinterError(f"Cannot reach {self.url}: {reason}") from error
 
 
-def normalise_url(url: str) -> str:
+def normalise_url(url: str, *, default_port: bool = True) -> str:
     """Return a printer address as a base URL: ``192.168.1.20`` becomes ``http://192.168.1.20:7125``.
 
-    Raises ``ValueError`` if it is not an http(s) address.
+    With ``default_port=False`` no port is added (for addresses written for
+    another program, which means them as given). Raises ``ValueError`` if it is
+    not an http(s) address.
     """
     text = url.strip().rstrip("/")
     if "://" not in text:
@@ -220,7 +222,7 @@ def normalise_url(url: str) -> str:
     parts = urlsplit(text)
     if parts.scheme not in ("http", "https") or not parts.hostname:
         raise ValueError(f"Not a printer address: {url!r}. Use http://host:port.")
-    if parts.port is None and parts.scheme == "http" and not parts.path:
+    if default_port and parts.port is None and parts.scheme == "http" and not parts.path:
         text = f"{text}:7125"
     return text
 

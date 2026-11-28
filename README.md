@@ -58,6 +58,8 @@ Add printers from **Settings…** in the tray menu.
   printing (from Moonraker's webcam or a snapshot address you set).
 - **Settings window** for printers and every option; no file editing needed.
 - **Starts with the computer** if you want it to.
+- **Shares printers with [BatchSlicer](https://github.com/drak42/batch_slicer):**
+  import the printers set up there, or keep watching them as they change.
 - **Reads, never writes:** it never sends a command to a printer.
 
 | Status window | Tray menu |
@@ -86,6 +88,26 @@ address without the port is used otherwise), a **camera snapshot** address
 (a URL that returns one JPEG or PNG picture; Moonraker's webcam is used if
 it has one) and an **API key** if Moonraker asks for one.
 
+### Printers from BatchSlicer
+
+If you use [BatchSlicer](https://github.com/drak42/batch_slicer) (0.24 or
+newer), set your printers up once, there:
+
+- **Import them:** `3dprintmon import-batchslicer`, or **Import from
+  BatchSlicer** in the settings window. They become 3dprintmon's own printers,
+  and you can add a web page or camera address to them.
+- **Or keep in step:** tick **Also watch the printers set up in BatchSlicer**
+  (`batchslicer_printers = true`). They're read from BatchSlicer each time
+  3dprintmon starts, so new ones appear and removed ones go, and are never
+  copied into 3dprintmon's settings. A printer 3dprintmon already watches
+  (same name or address) isn't added twice.
+
+Both run `batchslicer printers --json --with-keys`. An API key BatchSlicer
+reads from an environment variable comes across as that variable's name
+(`api_key_env`, shown as `$NAME` in the settings window), never its value.
+OctoPrint printers are skipped for now. If BatchSlicer can't be read,
+3dprintmon carries on with its own printers and says why in the tooltip.
+
 ### When something fails
 
 A failed print, a printer error or a printer that stops answering mid-print
@@ -106,6 +128,7 @@ The same program works in a terminal:
 | `3dprintmon status` | Check every printer once and print a line each (exit status 1 if one is offline) |
 | `3dprintmon add NAME URL` | Add a printer (`--web-url`, `--api-key` optional), or change one with that name |
 | `3dprintmon remove NAME` / `list` | Stop watching a printer / list them |
+| `3dprintmon import-batchslicer` | Add the printers set up in BatchSlicer (a printer with the same name is updated) |
 | `3dprintmon autostart on`, `off`, `status` | Start with the computer, or not |
 | `3dprintmon --printer URL` | Watch that printer only, without changing the settings (repeat for several) |
 | `3dprintmon config-path` | Print where the settings file is |
@@ -128,6 +151,7 @@ sound = "problems"          # "problems", "all" or "off"
 alert_problems = true       # keep failures on screen until dismissed
 live_updates = true         # follow printers over Moonraker's websocket
 camera = true               # camera picture in the window while printing
+batchslicer_printers = false # also watch the printers set up in BatchSlicer
 
 [[printers]]
 name = "K2 Plus"
@@ -139,6 +163,11 @@ url = "http://voron.local:7125"
 web_url = "http://voron.local"
 camera_url = "http://voron.local/webcam/?action=snapshot"
 api_key = "only if Moonraker asks for one"
+
+[[printers]]
+name = "lab"
+url = "http://lab.local:7125"
+api_key_env = "LAB_KEY"     # read the key from this environment variable instead
 ```
 
 ## How it knows
@@ -180,6 +209,7 @@ api_key = "only if Moonraker asks for one"
 | No thumbnail | The file has none (some slicers or settings leave them out) |
 | No camera picture | Moonraker lists no webcam: set the printer's **camera snapshot** address to a URL that returns a single picture |
 | Updates only every minute | The live connection isn't working (a proxy in the way?); 3dprintmon falls back to checking. Turn off live updates to check every `poll_seconds` instead |
+| "BatchSlicer is too old to share its printers" | `pipx upgrade batchslicer` (0.24 or newer has `batchslicer printers`) |
 | Time left looks wrong | It uses the slicer's estimate when the file has one, otherwise progress so far |
 
 ## Development

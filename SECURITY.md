@@ -28,4 +28,7 @@ Useful context when judging a problem:
   folder, and, when you turn on starting at login, one autostart entry (an
   XDG desktop entry, a macOS LaunchAgent or a value under the current user's
   Windows `Run` key).
+- To share printers with BatchSlicer (only when you import them or turn on
+  `batchslicer_printers`), it runs the `batchslicer` program found on the PATH
+  with `printers --json --with-keys` and reads its output.
 - It listens on no network port.

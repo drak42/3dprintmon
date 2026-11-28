@@ -43,6 +43,18 @@ class PrinterConfig:
     camera_url: str | None = None
     """A camera snapshot address (a JPEG or PNG picture); Moonraker's webcam if not set."""
 
+    api_key_env: str | None = None
+    """An environment variable holding the API key, instead of writing it in the file."""
+
+    def resolved_api_key(self, environ: Mapping[str, str] | None = None) -> str | None:
+        """Return the API key: ``api_key``, or the value of ``api_key_env`` if that is set."""
+        if self.api_key:
+            return self.api_key
+        if self.api_key_env:
+            env = os.environ if environ is None else environ
+            return env.get(self.api_key_env) or None
+        return None
+
 
 @dataclass(frozen=True, slots=True)
 class Settings:
@@ -64,6 +76,13 @@ class Settings:
 
     camera: bool = True
     """Show a camera picture in the status window while printing."""
+
+    batchslicer_printers: bool = False
+    """Also watch the printers set up in BatchSlicer, read each time 3dprintmon starts."""
+
+    def with_printers(self, printers: tuple[PrinterConfig, ...]) -> "Settings":
+        """Return these settings watching ``printers``."""
+        return replace(self, printers=printers)
 
     def with_printer(self, printer: PrinterConfig) -> "Settings":
         """Return these settings with ``printer`` added, or replacing one of the same name."""
@@ -127,6 +146,7 @@ def settings_from(data: Mapping[str, Any], path: Path) -> Settings:
                 api_key=str(entry["api_key"]) if entry.get("api_key") else None,
                 web_url=str(entry["web_url"]) if entry.get("web_url") else None,
                 camera_url=str(entry["camera_url"]) if entry.get("camera_url") else None,
+                api_key_env=str(entry["api_key_env"]) if entry.get("api_key_env") else None,
             )
         )
 
@@ -167,6 +187,7 @@ def settings_from(data: Mapping[str, Any], path: Path) -> Settings:
         alert_problems=_flag(data, "alert_problems", True, path),
         live_updates=_flag(data, "live_updates", True, path),
         camera=_flag(data, "camera", True, path),
+        batchslicer_printers=_flag(data, "batchslicer_printers", False, path),
     )
 
 
@@ -192,6 +213,7 @@ def save_settings(settings: Settings, path: Path) -> None:
         f"alert_problems = {_bool(settings.alert_problems)}",
         f"live_updates = {_bool(settings.live_updates)}",
         f"camera = {_bool(settings.camera)}",
+        f"batchslicer_printers = {_bool(settings.batchslicer_printers)}",
     ]
     for printer in settings.printers:
         lines += ["", "[[printers]]", f"name = {_quote(printer.name)}", f"url = {_quote(printer.url)}"]
@@ -201,6 +223,8 @@ def save_settings(settings: Settings, path: Path) -> None:
             lines.append(f"web_url = {_quote(printer.web_url)}")
         if printer.camera_url:
             lines.append(f"camera_url = {_quote(printer.camera_url)}")
+        if printer.api_key_env:
+            lines.append(f"api_key_env = {_quote(printer.api_key_env)}")
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_name(path.name + ".tmp")
     temporary.write_text("\n".join(lines) + "\n", encoding="utf-8")

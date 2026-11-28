@@ -86,7 +86,7 @@ def main() -> None:
     painter.drawRoundedRect(QRectF(left - 6, top - 2, shot.width() + 16, shot.height() + 16), 10, 10)
     painter.drawPixmap(left, top, shot)
     painter.end()
-    out = Path("docs/images/banner.png")
+    out = Path(__file__).resolve().parent.parent / "images" / "banner.png"
     banner.save(str(out))
     print("Wrote", out)
 

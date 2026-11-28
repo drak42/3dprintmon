@@ -23,6 +23,8 @@ details of each release.
 
 ## Next
 
+- **Printers from BatchSlicer:** import them or keep in step (with
+  `batchslicer printers --json` in BatchSlicer 0.24).
 - Try the tray and notifications on real Linux, macOS and Windows desktops,
   and the packaged apps on each.
 
@@ -33,4 +35,3 @@ details of each release.
 - **Print history:** a log of finished and failed prints with their times.
 - **Signed apps** for macOS and Windows, so the first-start warnings go away.
 - **Intel Mac** download (the packaged macOS app is for Apple silicon).
-- **A shared printer list with BatchSlicer**, so printers are set up once.
