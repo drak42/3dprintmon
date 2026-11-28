@@ -285,7 +285,12 @@ class TrayApp(QObject):
     # ----- menu -----
 
     def _build_menu(self) -> None:
-        """Fill the tray menu: a status line per printer, then actions."""
+        """Fill the tray menu: a status line per printer, then actions.
+
+        The new menu is attached before the old one is let go: macOS and
+        Windows keep a reference to the tray's menu, so freeing it first crashes.
+        """
+        old = getattr(self, "_menu", None)
         self._menu = QMenu()
         self._status_actions: dict[str, QAction] = {}
         for printer in self.settings.printers:
@@ -313,6 +318,20 @@ class TrayApp(QObject):
         self._menu.addSeparator()
         self._menu.addAction("Quit", self._app.quit)
         self.tray.setContextMenu(self._menu)
+        if old is not None:
+            old.deleteLater()
+
+    def shutdown(self) -> None:
+        """Stop following printers, hide everything and detach the menu from the tray.
+
+        Detaching matters on macOS and Windows, which keep a reference to the
+        tray's menu: without it, Python may free the menu first and Qt crashes.
+        """
+        self._stop_following()
+        self.tray.hide()
+        self.tray.setContextMenu(None)  # type: ignore[arg-type]
+        self.window.hide()
+        self.alerts.hide()
 
     def snooze(self, minutes: int) -> None:
         """Hold back notifications (except problems) for ``minutes``."""
@@ -412,4 +431,6 @@ def run_tray(settings: Settings) -> int:
     app.setQuitOnLastWindowClosed(False)
     tray = TrayApp(app, settings)
     tray.start()
-    return app.exec()
+    status = app.exec()
+    tray.shutdown()
+    return status

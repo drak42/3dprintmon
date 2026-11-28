@@ -1,5 +1,6 @@
 """Shared test fixtures: an isolated settings file, a stand-in Moonraker, offscreen Qt."""
 
+import gc
 import json
 import os
 import struct
@@ -36,6 +37,25 @@ def make_png(width: int = 2, height: int = 2) -> bytes:
 
 PNG = make_png()
 """A small valid PNG picture."""
+
+
+@pytest.fixture(scope="session")
+def qt_app() -> Iterator[Any]:
+    """Return the one offscreen Qt application, and shut it down cleanly after the tests.
+
+    Without this, Python may free the application before the windows that
+    need it while exiting, and Qt crashes after the tests have passed.
+    """
+    widgets = pytest.importorskip("PySide6.QtWidgets")
+    app = widgets.QApplication.instance() or widgets.QApplication([])
+    yield app
+    core = pytest.importorskip("PySide6.QtCore")
+    gc.collect()
+    for widget in app.topLevelWidgets():
+        widget.hide()
+        widget.deleteLater()
+    app.sendPostedEvents(None, core.QEvent.Type.DeferredDelete)
+    gc.collect()
 
 
 @pytest.fixture(autouse=True)

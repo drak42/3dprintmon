@@ -36,11 +36,10 @@ NOON = datetime(2026, 11, 28, 12, 0)
 MIDNIGHT = datetime(2026, 11, 28, 23, 30)
 
 
-@pytest.fixture(scope="module")
-def app() -> Iterator[Any]:
-    """Return the (offscreen) Qt application."""
-    application = QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
-    yield application
+@pytest.fixture
+def app(qt_app: Any) -> Any:
+    """Return the (offscreen) Qt application, shared by the whole test session."""
+    return qt_app
 
 
 class FakeMonitor:
@@ -71,8 +70,20 @@ class FakeAutostart:
         self.on = False
 
 
+TRAYS: list[TrayApp] = []
+"""Trays made by the tests, shut down at the end so Qt releases them in a safe order."""
+
+
+@pytest.fixture(autouse=True)
+def shut_down_trays() -> Iterator[None]:
+    """Shut down every tray a test made."""
+    yield
+    while TRAYS:
+        TRAYS.pop().shutdown()
+
+
 def _tray(app: Any, tmp_path: Path, settings: Settings | None = None, now: datetime = NOON) -> TrayApp:
-    return TrayApp(
+    tray = TrayApp(
         app,
         settings or Settings(printers=PRINTERS, live_updates=False),
         monitor=FakeMonitor(),  # type: ignore[arg-type]
@@ -80,6 +91,8 @@ def _tray(app: Any, tmp_path: Path, settings: Settings | None = None, now: datet
         autostart=FakeAutostart(),  # type: ignore[arg-type]
         clock=lambda: now,
     )
+    TRAYS.append(tray)
+    return tray
 
 
 def _capture(tray: TrayApp, monkeypatch: pytest.MonkeyPatch) -> list[tuple[str, str]]:
