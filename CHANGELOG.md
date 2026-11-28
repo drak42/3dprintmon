@@ -6,6 +6,17 @@ All notable changes to 3dprintmon are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-11-28
+
+The first public release, now on PyPI and as ready-to-run apps: live
+updates, first-layer and almost-done notices, failures that stay on screen,
+quiet hours, thumbnails, a settings window and starting with the computer.
+
+![A print on a K2 Plus counting down to finished, with its thumbnail and the 'print finished' notification](https://raw.githubusercontent.com/drak42/3dprintmon/main/docs/images/demo.gif)
+
+Try it: `pipx install 3dprintmon`, then `3dprintmon` and add your printer
+under **Settings…**, or download the app for Windows, macOS or Linux below.
+
 ### Added
 
 - **Live updates** over Moonraker's websocket: the icon and notifications
@@ -72,5 +83,6 @@ Try it: `pipx install git+https://github.com/drak42/3dprintmon.git@v0.1.0`, then
   tray icons and menu, and the commands in a terminal, made by
   `docs/demo/make_media.py`.
 
-[Unreleased]: https://github.com/drak42/3dprintmon/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/drak42/3dprintmon/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/drak42/3dprintmon/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/drak42/3dprintmon/releases/tag/v0.1.0

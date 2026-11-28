@@ -13,13 +13,18 @@ details of each release.
 - Checked against a real Creality K2 Plus (status command, and the tray code
   offscreen); not yet tried in a real desktop tray on each system.
 
-## Next: 0.2.0, the first public release
+### 0.2.0 (2026-11-28): the first public release
 
 - Live updates, first-layer and almost-done notices, hard-to-miss failures,
-  quiet hours and snooze, thumbnails and camera pictures, a settings window,
-  starting at login, and packaged apps for Windows, macOS and Linux.
-- The repository made public and the package published on PyPI.
-- Try the tray and notifications on real Linux, macOS and Windows desktops.
+  quiet hours and snooze, thumbnails and camera pictures, a settings window
+  and starting at login.
+- Packaged apps for Windows, macOS and Linux; published on PyPI; the
+  repository made public.
+
+## Next
+
+- Try the tray and notifications on real Linux, macOS and Windows desktops,
+  and the packaged apps on each.
 
 ## Later
 
